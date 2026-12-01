@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertEnabledModules } from '@school-erp/shared';
+import { AuthService } from '../auth/auth.service.js';
 import { AuditService } from '../common/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -8,6 +9,7 @@ export class PlatformService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly auth: AuthService,
   ) {}
 
   listOrganizations() {
@@ -37,6 +39,7 @@ export class PlatformService {
       data: { enabledModules: decision.modules },
       select: { id: true, name: true, slug: true, enabledModules: true },
     });
+    this.auth.invalidateOrgModulesCache(organizationId);
     await this.audit.log({
       organizationId,
       userId: actorUserId,

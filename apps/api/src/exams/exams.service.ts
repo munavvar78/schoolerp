@@ -233,13 +233,18 @@ export class ExamsService {
           ? { OR: [{ publishedAt: { not: null } }, { publications: { some: {} } }] }
           : {}),
       },
-      include: {
+      select: {
         components: {
-          include: {
-            subject: true,
+          select: {
+            name: true,
+            maxMarks: true,
+            subject: { select: { name: true } },
             scores: studentIds
-              ? { where: { enrollment: { studentId: { in: studentIds } } } }
-              : true,
+              ? {
+                  where: { enrollment: { studentId: { in: studentIds } } },
+                  select: { obtained: true },
+                }
+              : { select: { obtained: true } },
           },
         },
       },

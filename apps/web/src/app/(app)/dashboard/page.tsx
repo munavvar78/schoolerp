@@ -1,18 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { isModuleEnabled } from '@school-erp/shared';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { ApiError, apiFetch } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { formatInr } from '@/lib/utils';
@@ -20,6 +10,23 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
 import { ErrorAlert, LoadingState } from '@/components/ui/alert';
+
+const DashboardCharts = dynamic(
+  () => import('./dashboard-charts').then((m) => m.DashboardCharts),
+  {
+    ssr: false,
+    loading: () => (
+      <>
+        <Card>
+          <CardBody className="h-72 animate-pulse bg-slate-50" />
+        </Card>
+        <Card>
+          <CardBody className="h-72 animate-pulse bg-slate-50" />
+        </Card>
+      </>
+    ),
+  },
+);
 
 type Overview = {
   studentCount: number;
@@ -106,127 +113,79 @@ export default function DashboardPage() {
           </CardBody>
         </Card>
         {family ? null : (
-        <Card>
-          <CardBody>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Open applications</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{data.openApplications ?? 0}</p>
-          </CardBody>
-        </Card>
+          <Card>
+            <CardBody>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Open applications</p>
+              <p className="mt-2 text-3xl font-semibold text-slate-900">{data.openApplications ?? 0}</p>
+            </CardBody>
+          </Card>
         )}
         {family ? null : (
-        <Card>
-          <CardBody>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Draft notices</p>
-            <p className="mt-2 text-3xl font-semibold text-slate-900">{data.unpublishedNotices ?? 0}</p>
-          </CardBody>
-        </Card>
+          <Card>
+            <CardBody>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Draft notices</p>
+              <p className="mt-2 text-3xl font-semibold text-slate-900">{data.unpublishedNotices ?? 0}</p>
+            </CardBody>
+          </Card>
         )}
         {showFees ? (
-        <Card>
-          <CardBody>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Fee demand</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">{formatInr(data.feeSummary.demandTotal)}</p>
-          </CardBody>
-        </Card>
+          <Card>
+            <CardBody>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Fee demand</p>
+              <p className="mt-2 text-2xl font-semibold text-slate-900">{formatInr(data.feeSummary.demandTotal)}</p>
+            </CardBody>
+          </Card>
         ) : null}
         {showFees ? (
-        <Card>
-          <CardBody>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Collected</p>
-            <p className="mt-2 text-2xl font-semibold text-emerald-700">{formatInr(data.feeSummary.collected)}</p>
-          </CardBody>
-        </Card>
+          <Card>
+            <CardBody>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Collected</p>
+              <p className="mt-2 text-2xl font-semibold text-emerald-700">{formatInr(data.feeSummary.collected)}</p>
+            </CardBody>
+          </Card>
         ) : null}
         {showFees ? (
-        <Card>
-          <CardBody>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Outstanding</p>
-            <p className="mt-2 text-2xl font-semibold text-amber-700">{formatInr(data.feeSummary.outstanding)}</p>
-          </CardBody>
-        </Card>
+          <Card>
+            <CardBody>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Outstanding</p>
+              <p className="mt-2 text-2xl font-semibold text-amber-700">{formatInr(data.feeSummary.outstanding)}</p>
+            </CardBody>
+          </Card>
         ) : null}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Attendance trend"
-            description={family ? 'Present % for linked students' : 'Campus daily present %'}
-          />
-          <CardBody className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.attendanceTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Line type="monotone" dataKey="percentage" stroke="#4f46e5" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardBody>
-        </Card>
-
-        {showFees ? (
-        <Card>
-          <CardHeader
-            title="Fee collection vs demand"
-            description={family ? 'Linked students, amounts in INR' : 'Amounts in INR'}
-          />
-          <CardBody className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={feeChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v: number) => `₹${v.toLocaleString('en-IN')}`} />
-                <Bar dataKey="amount" fill="#6366f1" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardBody>
-        </Card>
-        ) : null}
-
-        <Card>
-          <CardHeader
-            title="Subject averages"
-            description={family ? 'Published exam averages for linked students' : 'Weighted exam averages %'}
-          />
-          <CardBody className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.subjectAverages}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="subject" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="average" fill="#0f766e" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardBody>
-        </Card>
+        <DashboardCharts
+          family={family}
+          showFees={showFees}
+          attendanceTrend={data.attendanceTrend}
+          feeChart={feeChart}
+          subjectAverages={data.subjectAverages}
+        />
 
         {canAsk ? (
-        <Card>
-          <CardHeader title="Ask AI" description="Campus-aware copilot backed by live ERP facts" />
-          <CardBody>
-            <form className="space-y-3" onSubmit={askAi}>
-              <Textarea
-                label="Question"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                minLength={3}
-                required
-              />
-              <Button type="submit" disabled={asking}>
-                {asking ? 'Asking…' : 'Ask'}
-              </Button>
-            </form>
-            {answer ? (
-              <pre className="mt-4 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-700">
-                {answer}
-              </pre>
-            ) : null}
-          </CardBody>
-        </Card>
+          <Card>
+            <CardHeader title="Ask AI" description="Campus-aware copilot backed by live ERP facts" />
+            <CardBody>
+              <form className="space-y-3" onSubmit={askAi}>
+                <Textarea
+                  label="Question"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  minLength={3}
+                  required
+                />
+                <Button type="submit" disabled={asking}>
+                  {asking ? 'Asking…' : 'Ask'}
+                </Button>
+              </form>
+              {answer ? (
+                <pre className="mt-4 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-700">
+                  {answer}
+                </pre>
+              ) : null}
+            </CardBody>
+          </Card>
         ) : null}
       </div>
     </div>

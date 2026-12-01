@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev --turbopack -p 3000",
+    "dev:webpack": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -11,9 +12,14 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
     "@mediapipe/tasks-vision": "^1.2.2",
+    "@mui/material": "^9.6.0",
+    "@mui/x-date-pickers": "^9.18.0",
     "@school-erp/shared": "workspace:*",
     "clsx": "^2.1.1",
+    "dayjs": "^1.11.23",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.469.0",
     "next": "^15.1.3",

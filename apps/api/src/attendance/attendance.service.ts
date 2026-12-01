@@ -231,19 +231,25 @@ export class AttendanceService {
   ) {
     const since = new Date();
     since.setDate(since.getDate() - days);
-    const marks = await this.prisma.attendanceMark.findMany({
-      where: {
-        day: {
-          date: { gte: since },
-          section: { grade: { organizationId, campusId } },
+    const [marks, statuses] = await Promise.all([
+      this.prisma.attendanceMark.findMany({
+        where: {
+          day: {
+            date: { gte: since },
+            section: { grade: { organizationId, campusId } },
+          },
+          ...(studentIds ? { enrollment: { studentId: { in: studentIds } } } : {}),
         },
-        ...(studentIds ? { enrollment: { studentId: { in: studentIds } } } : {}),
-      },
-      include: { day: true },
-    });
-    const statuses = await this.prisma.attendanceStatus.findMany({
-      where: { organizationId, campusId },
-    });
+        select: {
+          statusCode: true,
+          day: { select: { date: true } },
+        },
+      }),
+      this.prisma.attendanceStatus.findMany({
+        where: { organizationId, campusId },
+        select: { code: true, countsAsPresent: true, weight: true },
+      }),
+    ]);
     const byDate = new Map<string, Array<{ statusCode: string }>>();
     for (const mark of marks) {
       const key = mark.day.date.toISOString().slice(0, 10);

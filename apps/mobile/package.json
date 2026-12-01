@@ -8,6 +8,7 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
+    "build:apk": "eas build --platform android --profile preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

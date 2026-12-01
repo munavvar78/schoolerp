@@ -26,13 +26,29 @@ function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+const AUTH_CACHE_TTL_MS = 15_000;
+
 @Injectable()
 export class AuthService {
+  private readonly userCache = new Map<string, { value: AuthUser; expiresAt: number }>();
+  private readonly modulesCache = new Map<
+    string,
+    { value: import('@school-erp/shared').ModuleKey[]; expiresAt: number }
+  >();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
   ) {}
+
+  invalidateUserCache(userId: string) {
+    this.userCache.delete(userId);
+  }
+
+  invalidateOrgModulesCache(organizationId: string) {
+    this.modulesCache.delete(organizationId);
+  }
 
   async registerOrganization(input: RegisterOrganizationInput) {
     const existing = await this.prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
@@ -206,6 +222,8 @@ export class AuthService {
       update: {},
     });
 
+    this.invalidateUserCache(user.id);
+
     await this.audit.log({
       organizationId,
       userId: actor.id,
@@ -292,19 +310,44 @@ export class AuthService {
   }
 
   async getEnabledModules(organizationId: string): Promise<import('@school-erp/shared').ModuleKey[]> {
+    const now = Date.now();
+    const cached = this.modulesCache.get(organizationId);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: { enabledModules: true },
     });
-    return (org?.enabledModules ?? []) as import('@school-erp/shared').ModuleKey[];
+    const modules = (org?.enabledModules ?? []) as import('@school-erp/shared').ModuleKey[];
+    this.modulesCache.set(organizationId, { value: modules, expiresAt: now + AUTH_CACHE_TTL_MS });
+    return modules;
   }
 
   async loadAuthUser(userId: string): Promise<AuthUser> {
+    const now = Date.now();
+    const cached = this.userCache.get(userId);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { memberships: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        organizationId: true,
+        memberships: {
+          select: {
+            id: true,
+            campusId: true,
+            role: true,
+            organizationId: true,
+          },
+        },
+      },
     });
-    return {
+    const authUser: AuthUser = {
       id: user.id,
       email: user.email,
       name: user.name,
@@ -316,5 +359,7 @@ export class AuthService {
         organizationId: m.organizationId,
       })),
     };
+    this.userCache.set(userId, { value: authUser, expiresAt: now + AUTH_CACHE_TTL_MS });
+    return authUser;
   }
 }

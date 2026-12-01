@@ -157,27 +157,28 @@ export class FeesService {
       family && scope
         ? await studentIdsForUser(this.prisma, organizationId, scope.userId)
         : null;
-    const demands = await this.prisma.feeDemand.findMany({
-      where: {
-        organizationId,
-        enrollment: {
-          student: {
-            campusId,
-            ...(studentIds ? { id: { in: studentIds } } : {}),
+    const [demands, lateRule] = await Promise.all([
+      this.prisma.feeDemand.findMany({
+        where: {
+          organizationId,
+          enrollment: {
+            student: {
+              campusId,
+              ...(studentIds ? { id: { in: studentIds } } : {}),
+            },
           },
         },
-      },
-      include: {
-        payments: true,
-        enrollment: { include: { student: true, section: { include: { grade: true } } } },
-      },
-      orderBy: { dueDate: 'asc' },
-    });
-
-    const lateRule = await this.prisma.ruleConfig.findFirst({
-      where: { organizationId, campusId, key: 'late_fee' },
-      orderBy: { version: 'desc' },
-    });
+        include: {
+          payments: true,
+          enrollment: { include: { student: true, section: { include: { grade: true } } } },
+        },
+        orderBy: { dueDate: 'asc' },
+      }),
+      this.prisma.ruleConfig.findFirst({
+        where: { organizationId, campusId, key: 'late_fee' },
+        orderBy: { version: 'desc' },
+      }),
+    ]);
     const lateConfig = (lateRule?.value ?? {
       fixedPaise: 0,
       percent: 0,
@@ -262,10 +263,58 @@ export class FeesService {
     campusId: string,
     scope?: { role: Role; userId: string },
   ) {
-    const demands = await this.outstanding(organizationId, campusId, scope);
-    const demandTotal = demands.reduce((s, d) => s + (d.totalPaise - d.concessionPaise), 0);
-    const collected = demands.reduce((s, d) => s + d.paidPaise, 0);
-    const outstanding = demands.reduce((s, d) => s + d.outstandingPaise, 0);
+    const family = scope?.role === 'PARENT' || scope?.role === 'STUDENT';
+    const studentIds =
+      family && scope
+        ? await studentIdsForUser(this.prisma, organizationId, scope.userId)
+        : null;
+
+    const [demands, lateRule] = await Promise.all([
+      this.prisma.feeDemand.findMany({
+        where: {
+          organizationId,
+          enrollment: {
+            student: {
+              campusId,
+              ...(studentIds ? { id: { in: studentIds } } : {}),
+            },
+          },
+        },
+        select: {
+          totalPaise: true,
+          concessionPaise: true,
+          dueDate: true,
+          payments: { select: { amountPaise: true } },
+        },
+      }),
+      this.prisma.ruleConfig.findFirst({
+        where: { organizationId, campusId, key: 'late_fee' },
+        orderBy: { version: 'desc' },
+        select: { value: true },
+      }),
+    ]);
+
+    const lateConfig = (lateRule?.value ?? {
+      fixedPaise: 0,
+      percent: 0,
+      graceDays: 7,
+    }) as unknown as LateFeeConfig;
+
+    const asOf = new Date();
+    let demandTotal = 0;
+    let collected = 0;
+    let outstanding = 0;
+
+    for (const d of demands) {
+      const netDemand = d.totalPaise - d.concessionPaise;
+      const paid = d.payments.reduce((s, p) => s + p.amountPaise, 0);
+      const baseOutstanding = Math.max(0, netDemand - paid);
+      const lateFeePaise = computeLateFeePaise(baseOutstanding, d.dueDate, asOf, lateConfig);
+      demandTotal += netDemand;
+      collected += paid;
+      outstanding += outstandingPaise(netDemand, paid, lateFeePaise);
+    }
+
     return { demandTotal, collected, outstanding, count: demands.length };
   }
 }

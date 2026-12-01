@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { EmptyState, ErrorAlert, LoadingState, SuccessAlert } from '@/components/ui/alert';
 
 type Item = { id: string; sku: string; name: string; onHand: number };
@@ -48,10 +48,10 @@ export default function InventoryPage() {
       {error ? <ErrorAlert>{error}</ErrorAlert> : null}
       {ok ? <SuccessAlert>{ok}</SuccessAlert> : null}
       <Card>
-        <CardHeader title="New item" />
+        <CardHeader title="Register Inventory Item" description="Create a new stock SKU in the campus inventory." />
         <CardBody>
           <form
-            className="grid gap-3 md:grid-cols-3"
+            className="grid gap-3 md:grid-cols-3 items-end"
             onSubmit={(event) => {
               const data = new FormData(event.currentTarget);
               void post(event, '/inventory/items', {
@@ -60,17 +60,17 @@ export default function InventoryPage() {
               });
             }}
           >
-            <Input name="sku" placeholder="SKU" required />
-            <Input name="name" placeholder="Name" required />
-            <Button type="submit">Save</Button>
+            <Input name="sku" label="SKU / Item Code *" placeholder="e.g. STAT-001" required />
+            <Input name="name" label="Item Name *" placeholder="e.g. A4 Exam Sheets (Ream)" required />
+            <Button type="submit">Create Item</Button>
           </form>
         </CardBody>
       </Card>
       <Card>
-        <CardHeader title="Stock movement" description="Use a negative quantity to issue stock." />
+        <CardHeader title="Record Stock Movement" description="Add stock or issue stock (use negative quantity to issue)." />
         <CardBody>
           <form
-            className="grid gap-3 md:grid-cols-4"
+            className="grid gap-3 md:grid-cols-4 items-end"
             onSubmit={(event) => {
               const data = new FormData(event.currentTarget);
               void post(event, '/inventory/movements', {
@@ -80,10 +80,21 @@ export default function InventoryPage() {
               });
             }}
           >
-            <Input name="itemId" placeholder="Item id" required />
-            <Input name="quantityDelta" type="number" placeholder="Quantity" required />
-            <Input name="reason" placeholder="Reason" required />
-            <Button type="submit">Apply</Button>
+            {rows.length > 0 ? (
+              <Select name="itemId" label="Select Item *" required defaultValue="">
+                <option value="">-- Choose Item --</option>
+                {rows.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name} ({i.sku} · {i.onHand} in stock)
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input name="itemId" label="Item ID *" placeholder="Item ID" required />
+            )}
+            <Input name="quantityDelta" type="number" label="Quantity Change *" placeholder="e.g. 50 or -5" required />
+            <Input name="reason" label="Reason *" placeholder="e.g. Monthly restock" required />
+            <Button type="submit">Apply Movement</Button>
           </form>
         </CardBody>
       </Card>

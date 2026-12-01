@@ -174,6 +174,12 @@ export class HrController {
   }
 
   @Roles(...STAFF)
+  @Get('candidates')
+  candidates(@Ctx() ctx: RequestContext) {
+    return this.ops.listStaffCandidates(ctx.organizationId, ctx.campusId);
+  }
+
+  @Roles(...STAFF)
   @Post('staff')
   addStaff(
     @Ctx() ctx: RequestContext,

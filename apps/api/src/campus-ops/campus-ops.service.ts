@@ -239,11 +239,63 @@ export class CampusOpsService {
     });
   }
 
+  async listStaffCandidates(organizationId: string, campusId: string) {
+    const memberships = await this.prisma.membership.findMany({
+      where: {
+        organizationId,
+        campusId,
+        role: { notIn: ['STUDENT', 'PARENT'] },
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            staffProfile: { select: { id: true, employeeCode: true } },
+          },
+        },
+      },
+      orderBy: { user: { name: 'asc' } },
+    });
+    const seen = new Set<string>();
+    const candidates = [];
+    for (const m of memberships) {
+      if (!seen.has(m.user.id)) {
+        seen.add(m.user.id);
+        candidates.push({
+          id: m.user.id,
+          name: m.user.name,
+          email: m.user.email,
+          role: m.role,
+          hasProfile: !!m.user.staffProfile,
+          employeeCode: m.user.staffProfile?.employeeCode,
+        });
+      }
+    }
+    return candidates;
+  }
+
   async addStaff(organizationId: string, campusId: string, input: StaffProfileInput) {
     const user = await this.prisma.user.findFirst({
       where: { id: input.userId, organizationId },
     });
     if (!user) throw new NotFoundException('User not found');
+
+    const existing = await this.prisma.staffProfile.findFirst({
+      where: { userId: user.id },
+    });
+    if (existing) {
+      throw new BadRequestException('A staff profile already exists for this user');
+    }
+
+    const codeConflict = await this.prisma.staffProfile.findFirst({
+      where: { campusId, employeeCode: input.employeeCode },
+    });
+    if (codeConflict) {
+      throw new BadRequestException(`Employee code "${input.employeeCode}" is already taken on this campus`);
+    }
+
     return this.prisma.staffProfile.create({
       data: {
         organizationId,
@@ -253,6 +305,7 @@ export class CampusOpsService {
         basicPaise: input.basicPaise,
         hraPaise: input.hraPaise,
       },
+      include: { user: { select: { id: true, name: true, email: true } } },
     });
   }
 

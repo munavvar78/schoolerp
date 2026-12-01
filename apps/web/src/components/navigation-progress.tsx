@@ -48,7 +48,7 @@ export function NavigationProgressBar() {
     >
       <div
         className={cn(
-          'h-full w-1/2 rounded-r-full bg-slate-700',
+          'h-full w-1/2 rounded-r-full bg-brand-600 transition-opacity duration-150',
           loading ? 'animate-nav-progress opacity-100' : 'opacity-0',
         )}
       />
